@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Geordie Hiker – AR Route</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  
+  <link href="https://cdn.maptiler.com/maptiler-sdk-js/latest/maptiler-sdk.css" rel="stylesheet" />
+  
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; width: 100%; }
+    #map { position: absolute; inset: 0; }
+    .title-banner {
+      position: absolute; top: 10px; left: 10px; z-index: 2;
+      padding: 6px 10px; border-radius: 6px;
+      background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="title-banner">Geordie Hiker – AR Route</div>
+  <div id="map"></div>
+  <script type="module">
+    import * as maptilersdk from 'https://cdn.jsdelivr.net/npm/@maptiler/sdk@3/+esm';
+    import { MaptilerARControl } from 'https://cdn.jsdelivr.net/npm/@maptiler/ar-control@3.0.3/+esm';
+    maptilersdk.config.apiKey = "8uIivPvERoA2C9SYzWyv";
+    
+    const geojson = await maptilersdk.data.get("019aeab0-a5c2-74f2-bab8-3f7f2690d3a2");
+    
+    let minLng = Infinity, minLat = Infinity, maxLng = -Infinity, maxLat = -Infinity;
+    
+    const processCoords = (coords) => {
+      if (typeof coords[0] === "number") {
+        if (coords[0] < minLng) minLng = coords[0];
+        if (coords[0] > maxLng) maxLng = coords[0];
+        if (coords[1] < minLat) minLat = coords[1];
+        if (coords[1] > maxLat) maxLat = coords[1];
+      } else {
+        coords.forEach(processCoords);
+      }
+    };
+    
+    geojson.features.forEach(f => processCoords(f.geometry.coordinates));
+    
+    const map = new maptilersdk.Map({
+      container: "map",
+      style: maptilersdk.MapStyle.HYBRID,
+      bounds: [[minLng, minLat], [maxLng, maxLat]],
+      fitBoundsOptions: { padding: 60 },
+      pitch: 45,
+      terrain: true
+    });
+    
+    map.on("load", async () => {
+      try {
+        map.addSource("route", { type: "geojson", data: geojson });
+        map.addLayer({
+          id: "route-line",
+          type: "line",
+          source: "route",
+          paint: { "line-color": "#ff8800", "line-width": 4 }
+        });
+
+        // Markers with always-visible labels
+        const markers = [
+          { name: "Haystacks", lat: 54.507243, lng: -3.247321 },
+          { name: "Warnscale Bothy", lat: 54.50880, lng: -3.22990 },
+          { name: "Buttermere Infinity Pool", lat: 54.511232209912336, lng: -3.2362796991189544 }
+        ];
+
+        markers.forEach(m => {
+          const popup = new maptilersdk.Popup({ 
+            closeButton: false, 
+            closeOnClick: false,
+            offset: 25
+          }).setText(m.name);
+
+          new maptilersdk.Marker({ color: "#ff8800" })
+            .setLngLat([m.lng, m.lat])
+            .setPopup(popup)
+            .addTo(map)
+            .togglePopup();
+        });
+
+        setTimeout(() => {
+          const arControl = new MaptilerARControl({
+            edgeColor: "#ff8800",
+            activateAR: true
+          });
+          map.addControl(arControl, "top-right");
+        }, 500);
+        
+      } catch (e) {
+        console.error("Error:", e);
+      }
+    });
+  </script>
+</body>
+</html>
